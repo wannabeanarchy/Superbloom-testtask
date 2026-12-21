@@ -46,6 +46,8 @@ namespace TreasureHunt.StateMachine.States
         public void Exit()
         {
             _presenter.ChestSelected -= OnChestSelected;
+            // Scene teardown may already have destroyed the chest buttons.
+            _presenter.UnbindRound();
             CancelOpeningDelay();
             _roundModel.CancelOpening();
             _roundModel = null;

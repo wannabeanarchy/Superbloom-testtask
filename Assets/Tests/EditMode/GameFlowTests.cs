@@ -266,10 +266,11 @@ namespace TreasureHunt.EditMode.Tests
             await _bootstrap.StartAsync(default);
             _view.StartGame();
             _view.SelectChest(0);
+            var lastDisplayedState = _view.Chests[0];
             _machine.Dispose();
             Assert.IsTrue(_tokens[0].IsCancellationRequested);
             _delays[0].TrySetResult();
-            Assert.AreEqual(ChestState.Closed, _view.Chests[0]);
+            Assert.AreEqual(lastDisplayedState, _view.Chests[0]);
             Assert.AreEqual(0, _view.Balances[RewardType.Gems]);
         }
 
@@ -389,6 +390,35 @@ namespace TreasureHunt.EditMode.Tests
             Assert.AreEqual(RoundResult.Won, _view.Result);
         }
 
+        [TestCase(1, 1, 1f)]
+        [TestCase(5, 1, 2f)]
+        [TestCase(5, 5, 1f)]
+        [TestCase(5, 10, 1f)]
+        [TestCase(30, 5, 1f)]
+        [TestCase(9, 3, 0.1f)]
+        [TestCase(9, 3, 10f)]
+        public async Task ConfiguredRoundResolvesWithinAttemptLimit(int count, int attempts, float duration)
+        {
+            _provider.ChestCount = count;
+            _provider.MaxAttempts = attempts;
+            _provider.Duration = duration;
+            await _bootstrap.StartAsync(default);
+            _view.StartGame();
+            Assert.AreEqual(count, _view.Chests.Length);
+            Assert.AreEqual(attempts, _view.Attempts);
+
+            // FirstIndexRandom places the treasure at zero. Try it last.
+            var completed = Math.Min(count, attempts);
+            for (var i = 0; i < completed; i++)
+            {
+                _view.SelectChest(count - 1 - i);
+                Assert.AreEqual(TimeSpan.FromSeconds(duration), _lastDuration);
+                _delays[i].TrySetResult();
+            }
+
+            Assert.AreEqual(attempts >= count ? RoundResult.Won : RoundResult.Lost, _view.Result);
+        }
+
         private UniTask Delay(TimeSpan duration, CancellationToken token)
         {
             // Complete manually even after cancellation to exercise stale continuations.
@@ -406,6 +436,7 @@ namespace TreasureHunt.EditMode.Tests
 
         private sealed class Provider : IGameConfigProvider
         {
+            public int ChestCount { get; set; } = 2;
             public int MaxAttempts { get; set; } = 1;
             public float Duration { get; set; } = 2f;
             public Exception Failure { get; set; }
@@ -420,7 +451,7 @@ namespace TreasureHunt.EditMode.Tests
                 if (Failure != null)
                     throw Failure;
 
-                return UniTask.FromResult(new GameConfig(2, MaxAttempts, Duration,
+                return UniTask.FromResult(new GameConfig(ChestCount, MaxAttempts, Duration,
                     new[] { new RewardConfig(RewardType.Gems, 5, 5) }));
             }
         }

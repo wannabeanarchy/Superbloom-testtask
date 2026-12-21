@@ -52,6 +52,24 @@ namespace TreasureHunt.PlayMode.Tests
             Assert.AreEqual(initial, attempts.text);
         }
 
+        [UnityTest]
+        public IEnumerator ReloadDuringOpeningStartsWithFreshView()
+        {
+            Click(GameObject.Find("Start Game"));
+            var chest = Chest(0);
+            Click(chest.gameObject);
+            Assert.IsFalse(chest.interactable);
+
+            yield return SceneManager.LoadSceneAsync("Game");
+            yield return null;
+            yield return null;
+
+            Assert.IsTrue(chest == null);
+            Click(GameObject.Find("Start Game"));
+            Assert.IsTrue(Chest(0).interactable);
+            LogAssert.NoUnexpectedReceived();
+        }
+
         [TestCase(ChestState.Empty)]
         [TestCase(ChestState.Winning)]
         public void RevealedChestBlocksInputAndNewRoundRestoresIt(ChestState state)

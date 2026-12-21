@@ -87,7 +87,7 @@ namespace TreasureHunt.UI
                 _view.ShowLoss();
         }
 
-        private void UnbindRound()
+        internal void UnbindRound()
         {
             if (_roundModel == null)
                 return;
