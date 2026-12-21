@@ -1,3 +1,30 @@
 # Superbloom-testtask
 Treasure Hunt mini-game in Unity
 
+## Planned architecture
+
+The project targets Unity 6.3 LTS (6000.3.1f1), VContainer, UniTask, uGUI and TextMeshPro. This section records design decisions ahead of implementation.
+
+### Startup and configuration
+
+`GameLifetimeScope` wires the dependencies for one scene. Its only entry point, `GameBootstrap`, awaits `GameConfigStorage.InitializeAsync(token)` before starting `GameStateMachine`. If loading fails, the UI shows an error and offers a retry. Only one initialization can run at a time.
+
+`IGameConfigProvider.LoadAsync(token)` returns a validated `GameConfig`. The local provider reads a ScriptableObject. A future remote provider could map server data to the same type. The storage publishes a single immutable snapshot after successful validation and a cancellation check. Gameplay reads it through `IGameConfigStorage` when entering play. Changes to the source take effect in the next session.
+
+### Game flow
+
+The state machine subscribes to events from three states. States have no dependency on the machine or on each other.
+
+| State | Event | Next state |
+| --- | --- | --- |
+| Idle | StartRequested | Playing |
+| Playing | RoundFinished(outcome) | Result |
+| Result | RestartRequested | Playing |
+
+`RoundModel` owns the chest states, remaining attempts and outcome. Each round starts with one winning chest and one randomly generated reward. Only a completed miss costs an attempt. A win credits the session wallet once before the result screen opens. The UI displays all configured balances throughout the session.
+
+`PlayingState` owns the opening delay. It ignores invalid selections before cancelling any work. Switching chests closes the previous chest immediately and starts a fresh delay. After awaiting, only the current operation may resolve the opening. The identity check and resolution run together on the Unity main thread. On exit, the state unsubscribes from input, invalidates the operation and cancels it. Each operation disposes its own token source without clearing a newer operation.
+
+### Planned tests
+
+Edit Mode tests will cover round rules, wallet balances, configuration validation and cancellation. The key regression case is A → B → A with delayed cancellation of the first A. Only the last A may resolve. Other cases include repeated clicks, leaving play during a delay and winning on the last attempt.
