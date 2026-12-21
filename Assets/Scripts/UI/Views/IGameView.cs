@@ -20,6 +20,7 @@ namespace TreasureHunt.UI
 
         void SetChestCount(int count);
         void SetChestState(int chestId, ChestState state);
+        void SetOpeningProgress(int chestId, float progress);
         void SetAttempts(int attempts);
         void SetBalance(RewardType type, long balance);
     }

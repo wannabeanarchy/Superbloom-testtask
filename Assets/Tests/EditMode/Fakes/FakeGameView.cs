@@ -17,6 +17,7 @@ namespace TreasureHunt.EditMode.Tests
         public int GameplayShowCount { get; private set; }
         public bool CanRetry { get; private set; }
         public ChestState[] Chests { get; private set; }
+        public List<(int ChestId, float Progress)> ProgressUpdates { get; } = new();
         public int Attempts { get; private set; }
         public Dictionary<RewardType, long> Balances { get; } = new();
         public RoundResult? Result { get; private set; }
@@ -76,6 +77,7 @@ namespace TreasureHunt.EditMode.Tests
         }
 
         public void SetChestState(int chestId, ChestState state) => Chests[chestId] = state;
+        public void SetOpeningProgress(int chestId, float progress) => ProgressUpdates.Add((chestId, progress));
         public void SetAttempts(int attempts) => Attempts = attempts;
         public void SetBalance(RewardType type, long balance) => Balances[type] = balance;
 

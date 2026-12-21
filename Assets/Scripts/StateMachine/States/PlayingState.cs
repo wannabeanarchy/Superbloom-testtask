@@ -56,7 +56,7 @@ namespace TreasureHunt.StateMachine.States
         private void OnChestSelected(int chestId)
         {
             if (_roundModel.TryStartOpening(chestId))
-                OpenChestAsync().Forget();
+                OpenChestAsync(chestId).Forget();
         }
 
         private void CancelOpeningDelay()
@@ -66,15 +66,21 @@ namespace TreasureHunt.StateMachine.States
             previous?.Cancel();
         }
 
-        private async UniTask OpenChestAsync()
+        private async UniTask OpenChestAsync(int chestId)
         {
             CancelOpeningDelay();
             using var openingCts = new CancellationTokenSource();
             _openingCts = openingCts;
 
+            void ReportProgress(float progress)
+            {
+                if (_openingCts == openingCts)
+                    _presenter.SetOpeningProgress(chestId, progress);
+            }
+
             try
             {
-                await _delay(_openingDuration, openingCts.Token);
+                await _delay(_openingDuration, ReportProgress, openingCts.Token);
             }
             catch (OperationCanceledException) when (openingCts.IsCancellationRequested)
             {

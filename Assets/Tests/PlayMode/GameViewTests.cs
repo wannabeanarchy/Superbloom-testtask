@@ -53,6 +53,46 @@ namespace TreasureHunt.PlayMode.Tests
         }
 
         [UnityTest]
+        public IEnumerator SwitchingChestsResetsFillAndRestartsFromZero()
+        {
+            Click(GameObject.Find("Start Game"));
+            var first = Chest(0);
+            var second = Chest(1);
+            var a = first.transform.Find("ProgressFill").GetComponent<Image>();
+            var b = second.transform.Find("ProgressFill").GetComponent<Image>();
+            Assert.IsNull(a.sprite);
+            Assert.AreEqual(Vector2.zero, a.rectTransform.anchorMin);
+            Assert.AreEqual(Vector2.zero, a.rectTransform.offsetMin);
+            Assert.AreEqual(Vector2.zero, a.rectTransform.offsetMax);
+            first.GetComponent<ChestView>().SetProgress(1f);
+            Assert.AreEqual(Vector2.one, a.rectTransform.anchorMax);
+            Assert.AreEqual(first.image.rectTransform.rect, a.rectTransform.rect);
+            Assert.IsFalse(a.raycastTarget);
+
+            Click(first.gameObject);
+            Assert.AreEqual(0f, a.rectTransform.anchorMax.y);
+            yield return null;
+            yield return null;
+            Assert.That(a.rectTransform.anchorMax.y, Is.GreaterThan(0f).And.LessThan(1f));
+
+            Click(second.gameObject);
+            Assert.AreEqual(0f, a.rectTransform.anchorMax.y);
+            Assert.AreEqual(0f, b.rectTransform.anchorMax.y);
+            yield return null;
+            yield return null;
+            Assert.Greater(b.rectTransform.anchorMax.y, 0f);
+            Assert.AreEqual(0f, a.rectTransform.anchorMax.y);
+
+            Click(first.gameObject);
+            Assert.AreEqual(0f, b.rectTransform.anchorMax.y);
+            Assert.AreEqual(0f, a.rectTransform.anchorMax.y);
+            yield return null;
+            yield return null;
+            Assert.Greater(a.rectTransform.anchorMax.y, 0f);
+            Assert.AreEqual(0f, b.rectTransform.anchorMax.y);
+        }
+
+        [UnityTest]
         public IEnumerator ReloadDuringOpeningStartsWithFreshView()
         {
             Click(GameObject.Find("Start Game"));

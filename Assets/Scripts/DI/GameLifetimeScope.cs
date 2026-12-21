@@ -1,4 +1,3 @@
-using Cysharp.Threading.Tasks;
 using TreasureHunt.Bootstrap;
 using TreasureHunt.Configs;
 using TreasureHunt.Gameplay;
@@ -37,8 +36,7 @@ namespace TreasureHunt.DI
         private static void RegisterGameplay(IContainerBuilder builder)
         {
             builder.RegisterInstance(new System.Random());
-            builder.RegisterInstance<AsyncDelay>(
-                (duration, token) => UniTask.Delay(duration, cancellationToken: token));
+            builder.RegisterInstance<AsyncDelay>(ScaledDelay.WaitAsync);
             builder.Register<RewardGenerator>(Lifetime.Singleton);
             builder.Register<RoundFactory>(Lifetime.Singleton);
             builder.Register<Wallet>(Lifetime.Singleton).AsSelf().As<IReadOnlyWallet>();

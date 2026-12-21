@@ -78,6 +78,9 @@ namespace TreasureHunt.UI
             _view.ShowGameplay();
         }
 
+        public void SetOpeningProgress(int chestId, float progress) =>
+            _view.SetOpeningProgress(chestId, progress);
+
         public void ShowResult(RoundOutcome outcome)
         {
             UnbindRound();

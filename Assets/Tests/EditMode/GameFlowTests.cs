@@ -19,6 +19,7 @@ namespace TreasureHunt.EditMode.Tests
     {
         private readonly List<UniTaskCompletionSource> _delays = new();
         private readonly List<CancellationToken> _tokens = new();
+        private readonly List<Action<float>> _progressReports = new();
         private TimeSpan _lastDuration;
         private Provider _provider;
         private GameBootstrap _bootstrap;
@@ -31,6 +32,7 @@ namespace TreasureHunt.EditMode.Tests
         {
             _delays.Clear();
             _tokens.Clear();
+            _progressReports.Clear();
             _lastDuration = default;
             _provider = new Provider();
             var storage = new GameConfigStorage(_provider);
@@ -390,6 +392,35 @@ namespace TreasureHunt.EditMode.Tests
             Assert.AreEqual(RoundResult.Won, _view.Result);
         }
 
+        [Test]
+        public async Task ReselectingChestIgnoresProgressFromBothCancelledOpenings()
+        {
+            await _bootstrap.StartAsync(default);
+            _view.StartGame();
+            _view.SelectChest(0);
+            _progressReports[0](0.7f);
+            _view.SelectChest(1);
+            _progressReports[1](0.4f);
+            _view.SelectChest(0);
+            _progressReports[2](0.2f);
+
+            _progressReports[0](1f);
+            _progressReports[1](0.9f);
+            _delays[0].TrySetResult();
+            _delays[1].TrySetCanceled(_tokens[1]);
+            _progressReports[2](0.5f);
+
+            CollectionAssert.AreEqual(new[] { (0, 0.7f), (1, 0.4f), (0, 0.2f), (0, 0.5f) },
+                _view.ProgressUpdates);
+            Assert.AreEqual(1, _view.Attempts);
+            Assert.AreEqual(ChestState.Opening, _view.Chests[0]);
+
+            _delays[2].TrySetResult();
+            _progressReports[2](1f);
+            Assert.AreEqual(4, _view.ProgressUpdates.Count);
+            Assert.AreEqual(RoundResult.Won, _view.Result);
+        }
+
         [TestCase(1, 1, 1f)]
         [TestCase(5, 1, 2f)]
         [TestCase(5, 5, 1f)]
@@ -419,13 +450,14 @@ namespace TreasureHunt.EditMode.Tests
             Assert.AreEqual(attempts >= count ? RoundResult.Won : RoundResult.Lost, _view.Result);
         }
 
-        private UniTask Delay(TimeSpan duration, CancellationToken token)
+        private UniTask Delay(TimeSpan duration, Action<float> onProgress, CancellationToken token)
         {
             // Complete manually even after cancellation to exercise stale continuations.
             var delay = new UniTaskCompletionSource();
             _lastDuration = duration;
             _delays.Add(delay);
             _tokens.Add(token);
+            _progressReports.Add(onProgress);
             return delay.Task;
         }
 

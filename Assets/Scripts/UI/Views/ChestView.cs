@@ -10,6 +10,7 @@ namespace TreasureHunt.UI
     {
         [SerializeField] private Button _button;
         [SerializeField] private TMP_Text _label;
+        [SerializeField] private Image _progressFill;
         [SerializeField] private Image _lid;
         [SerializeField] private Image _lock;
         [SerializeField] private Color _closedColor;
@@ -48,6 +49,7 @@ namespace TreasureHunt.UI
             };
 
             var revealed = state == ChestState.Winning || state == ChestState.Empty;
+            SetProgress(0f);
             _button.interactable = state == ChestState.Closed;
             _button.image.color = color;
             _label.text = label;
@@ -55,6 +57,9 @@ namespace TreasureHunt.UI
             _lid.rectTransform.anchoredPosition = _closedLidPosition.Value
                 + Vector2.up * (revealed ? _lidOpenOffset : 0f);
         }
+
+        public void SetProgress(float progress) =>
+            _progressFill.rectTransform.anchorMax = new Vector2(1f, Mathf.Clamp01(progress));
 
         public void DisableInput() => _button.interactable = false;
     }

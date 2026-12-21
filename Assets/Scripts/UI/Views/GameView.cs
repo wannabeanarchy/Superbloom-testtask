@@ -128,6 +128,9 @@ namespace TreasureHunt.UI
 
         public void SetChestState(int chestId, ChestState state) => _chests[chestId].SetState(state);
 
+        public void SetOpeningProgress(int chestId, float progress) =>
+            _chests[chestId].SetProgress(progress);
+
         public void SetAttempts(int attempts) => _attempts.text = $"Attempts left: {attempts}";
 
         public void SetBalance(RewardType type, long balance)
