@@ -23,7 +23,8 @@ namespace TreasureHunt.EditMode.Tests
         private Provider _provider;
         private GameBootstrap _bootstrap;
         private GameStateMachine _machine;
-        private GameViewController _view;
+        private FakeGameView _view;
+        private GamePresenter _presenter;
 
         [SetUp]
         public void SetUp()
@@ -34,18 +35,20 @@ namespace TreasureHunt.EditMode.Tests
             _provider = new Provider();
             var storage = new GameConfigStorage(_provider);
             var wallet = new Wallet();
-            _view = new GameViewController(wallet);
+            _view = new FakeGameView();
+            _presenter = new GamePresenter(_view, wallet);
             var random = new FirstIndexRandom();
             var factory = new RoundFactory(random, new RewardGenerator(random));
-            var playing = new PlayingState(storage, factory, wallet, _view, Delay);
-            _machine = new GameStateMachine(new IdleState(_view), playing, new ResultState(_view));
-            _bootstrap = new GameBootstrap(storage, _machine, _view);
+            var playing = new PlayingState(storage, factory, wallet, _presenter, Delay);
+            _machine = new GameStateMachine(new IdleState(_presenter), playing, new ResultState(_presenter));
+            _bootstrap = new GameBootstrap(storage, _machine, _presenter);
         }
 
         [TearDown]
         public void TearDown()
         {
             _machine.Dispose();
+            _presenter.Dispose();
             foreach (var delay in _delays)
                 delay.TrySetCanceled();
         }
@@ -56,7 +59,7 @@ namespace TreasureHunt.EditMode.Tests
             await _bootstrap.StartAsync(default);
 
             Assert.AreEqual(GameScreen.Idle, _view.Screen);
-            Assert.IsNull(_view.Round);
+            Assert.IsNull(_view.Chests);
         }
 
         [Test]
@@ -80,12 +83,10 @@ namespace TreasureHunt.EditMode.Tests
         {
             await _bootstrap.StartAsync(default);
             _view.StartGame();
-            var round = _view.Round;
 
             _view.StartGame();
 
-            Assert.IsNotNull(round);
-            Assert.AreSame(round, _view.Round);
+            Assert.AreEqual(1, _view.GameplayShowCount);
         }
 
         [Test]
@@ -93,14 +94,13 @@ namespace TreasureHunt.EditMode.Tests
         {
             await _bootstrap.StartAsync(default);
             _view.StartGame();
-            var round = _view.Round;
             _view.SelectChest(0);
 
             _view.Restart();
 
-            Assert.AreSame(round, _view.Round);
+            Assert.AreEqual(1, _view.GameplayShowCount);
             Assert.IsFalse(_tokens[0].IsCancellationRequested);
-            Assert.AreEqual(ChestState.Opening, round.Chests[0].State);
+            Assert.AreEqual(ChestState.Opening, _view.Chests[0]);
         }
 
         [Test]
@@ -111,7 +111,7 @@ namespace TreasureHunt.EditMode.Tests
 
             Assert.DoesNotThrow(() => _machine.Dispose());
             _view.StartGame();
-            Assert.IsNull(_view.Round);
+            Assert.IsNull(_view.Chests);
         }
 
         [Test]
@@ -134,7 +134,7 @@ namespace TreasureHunt.EditMode.Tests
                 screens.Clear();
             }
 
-            Assert.AreEqual(15L, _view.Wallet.GetBalance(RewardType.Gems));
+            Assert.AreEqual(15L, _view.Balances[RewardType.Gems]);
         }
 
         [Test]
@@ -144,13 +144,13 @@ namespace TreasureHunt.EditMode.Tests
             var startup = _bootstrap.StartAsync(default);
             Assert.AreEqual(GameScreen.LoadError, _view.Screen);
             _view.StartGame();
-            Assert.IsNull(_view.Round);
+            Assert.IsNull(_view.Chests);
 
             _provider.Failure = null;
             _view.Retry();
             await startup;
             Assert.AreEqual(GameScreen.Idle, _view.Screen);
-            Assert.IsNull(_view.LoadError);
+            Assert.IsFalse(_view.CanRetry);
             _view.StartGame();
             Assert.AreEqual(GameScreen.Playing, _view.Screen);
         }
@@ -161,6 +161,7 @@ namespace TreasureHunt.EditMode.Tests
             _view.ScreenChanged += () => Assert.Fail("Cancelled startup changed the screen.");
             var startup = _bootstrap.StartAsync(new CancellationToken(true));
             Assert.IsTrue(await startup.SuppressCancellationThrow());
+            Assert.IsEmpty(_view.Balances);
             Assert.AreEqual(0, _provider.Calls);
         }
 
@@ -170,11 +171,12 @@ namespace TreasureHunt.EditMode.Tests
             using var cancellation = new CancellationTokenSource();
             _provider.Pending = new UniTaskCompletionSource<GameConfig>();
             var startup = _bootstrap.StartAsync(cancellation.Token);
+            Assert.IsTrue(_view.Balances.ContainsKey(RewardType.Coins));
+            Assert.IsTrue(_view.Balances.ContainsKey(RewardType.Gems));
             cancellation.Cancel();
             _provider.Pending.TrySetException(new TimeoutException());
 
             Assert.IsTrue(await startup.SuppressCancellationThrow());
-            Assert.IsNull(_view.LoadError);
             Assert.AreEqual(GameScreen.Loading, _view.Screen);
         }
 
@@ -184,7 +186,7 @@ namespace TreasureHunt.EditMode.Tests
             _provider.Failure = new ArgumentException("Invalid reward range.");
             await _bootstrap.StartAsync(default);
 
-            Assert.AreSame(_provider.Failure, _view.LoadError);
+            Assert.AreEqual(GameScreen.LoadError, _view.Screen);
             Assert.IsFalse(_view.CanRetry);
             _view.Retry();
             _view.StartGame();
@@ -229,7 +231,6 @@ namespace TreasureHunt.EditMode.Tests
         {
             await _bootstrap.StartAsync(default);
             _view.StartGame();
-            var first = _view.Round;
             _view.SelectChest(0);
             _view.SelectChest(1);
             _view.SelectChest(0);
@@ -241,19 +242,22 @@ namespace TreasureHunt.EditMode.Tests
             Assert.IsFalse(_tokens[2].IsCancellationRequested);
             _delays[0].TrySetResult();
             _delays[1].TrySetResult();
-            Assert.AreEqual(ChestState.Opening, first.Chests[0].State);
-            Assert.AreEqual(1, first.RemainingAttempts);
-            Assert.AreEqual(0, _view.Wallet.GetBalance(RewardType.Gems));
+            Assert.AreEqual(ChestState.Opening, _view.Chests[0]);
+            Assert.AreEqual(1, _view.Attempts);
+            Assert.AreEqual(0, _view.Balances[RewardType.Gems]);
 
             _delays[2].TrySetResult();
             Assert.AreEqual(GameScreen.Result, _view.Screen);
-            Assert.AreEqual(RoundResult.Won, _view.Outcome?.Result);
+            Assert.AreEqual(RoundResult.Won, _view.Result);
             _view.Restart();
-            Assert.AreNotSame(first, _view.Round);
+            Assert.AreEqual(2, _view.GameplayShowCount);
+            Assert.That(_view.Chests, Is.All.EqualTo(ChestState.Closed));
+            Assert.AreEqual(1, _view.Attempts);
+            Assert.AreEqual(5, _view.Balances[RewardType.Gems]);
             _view.SelectChest(1);
             _delays[3].TrySetResult();
-            Assert.AreEqual(RoundResult.Lost, _view.Outcome?.Result);
-            Assert.AreEqual(5, _view.Wallet.GetBalance(RewardType.Gems));
+            Assert.AreEqual(RoundResult.Lost, _view.Result);
+            Assert.AreEqual(5, _view.Balances[RewardType.Gems]);
         }
 
         [Test]
@@ -265,8 +269,8 @@ namespace TreasureHunt.EditMode.Tests
             _machine.Dispose();
             Assert.IsTrue(_tokens[0].IsCancellationRequested);
             _delays[0].TrySetResult();
-            Assert.AreEqual(ChestState.Closed, _view.Round.Chests[0].State);
-            Assert.AreEqual(0, _view.Wallet.GetBalance(RewardType.Gems));
+            Assert.AreEqual(ChestState.Closed, _view.Chests[0]);
+            Assert.AreEqual(0, _view.Balances[RewardType.Gems]);
         }
 
         [Test]
@@ -279,10 +283,10 @@ namespace TreasureHunt.EditMode.Tests
             Assert.IsTrue(_tokens[0].IsCancellationRequested);
             _delays[0].TrySetCanceled(_tokens[0]);
 
-            Assert.AreEqual(1, _view.Round.RemainingAttempts);
-            Assert.AreEqual(ChestState.Closed, _view.Round.Chests[1].State);
+            Assert.AreEqual(1, _view.Attempts);
+            Assert.AreEqual(ChestState.Closed, _view.Chests[1]);
             _delays[1].TrySetResult();
-            Assert.AreEqual(RoundResult.Won, _view.Outcome?.Result);
+            Assert.AreEqual(RoundResult.Won, _view.Result);
         }
 
         [Test]
@@ -296,10 +300,10 @@ namespace TreasureHunt.EditMode.Tests
             _delays[0].TrySetCanceled(_tokens[0]);
             _delays[1].TrySetCanceled(_tokens[1]);
 
-            Assert.AreEqual(ChestState.Opening, _view.Round.Chests[0].State);
+            Assert.AreEqual(ChestState.Opening, _view.Chests[0]);
             Assert.IsFalse(_tokens[2].IsCancellationRequested);
             _delays[2].TrySetResult();
-            Assert.AreEqual(5, _view.Wallet.GetBalance(RewardType.Gems));
+            Assert.AreEqual(5, _view.Balances[RewardType.Gems]);
         }
 
         [Test]
@@ -312,12 +316,12 @@ namespace TreasureHunt.EditMode.Tests
             _delays[0].TrySetResult();
 
             Assert.AreEqual(GameScreen.Playing, _view.Screen);
-            Assert.AreEqual(1, _view.Round.RemainingAttempts);
-            Assert.IsNull(_view.Outcome);
-            Assert.AreEqual(0, _view.Wallet.GetBalance(RewardType.Gems));
+            Assert.AreEqual(1, _view.Attempts);
+            Assert.IsNull(_view.Result);
+            Assert.AreEqual(0, _view.Balances[RewardType.Gems]);
             _view.SelectChest(0);
             _delays[1].TrySetResult();
-            Assert.AreEqual(RoundResult.Won, _view.Outcome?.Result);
+            Assert.AreEqual(RoundResult.Won, _view.Result);
         }
 
         [Test]
@@ -335,7 +339,7 @@ namespace TreasureHunt.EditMode.Tests
             Assert.AreEqual(2, _delays.Count);
             Assert.IsFalse(_tokens[1].IsCancellationRequested);
             _delays[1].TrySetResult();
-            Assert.AreEqual(RoundResult.Won, _view.Outcome?.Result);
+            Assert.AreEqual(RoundResult.Won, _view.Result);
         }
 
         [Test]
@@ -362,10 +366,10 @@ namespace TreasureHunt.EditMode.Tests
             _delays[0].TrySetResult();
 
             Assert.AreEqual(GameScreen.Playing, _view.Screen);
-            Assert.AreEqual(ChestState.Opening, _view.Round.Chests[0].State);
-            Assert.AreEqual(0, _view.Wallet.GetBalance(RewardType.Gems));
+            Assert.AreEqual(ChestState.Opening, _view.Chests[0]);
+            Assert.AreEqual(0, _view.Balances[RewardType.Gems]);
             _delays[2].TrySetResult();
-            Assert.AreEqual(5, _view.Wallet.GetBalance(RewardType.Gems));
+            Assert.AreEqual(5, _view.Balances[RewardType.Gems]);
         }
 
         [Test]
@@ -378,11 +382,11 @@ namespace TreasureHunt.EditMode.Tests
                 "InvalidOperationException: Delay failed");
             _delays[0].TrySetException(new InvalidOperationException("Delay failed"));
 
-            Assert.AreEqual(ChestState.Closed, _view.Round.Chests[0].State);
-            Assert.AreEqual(1, _view.Round.RemainingAttempts);
+            Assert.AreEqual(ChestState.Closed, _view.Chests[0]);
+            Assert.AreEqual(1, _view.Attempts);
             _view.SelectChest(0);
             _delays[1].TrySetResult();
-            Assert.AreEqual(RoundResult.Won, _view.Outcome?.Result);
+            Assert.AreEqual(RoundResult.Won, _view.Result);
         }
 
         private UniTask Delay(TimeSpan duration, CancellationToken token)

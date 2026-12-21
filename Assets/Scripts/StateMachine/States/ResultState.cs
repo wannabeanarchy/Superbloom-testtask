@@ -6,22 +6,22 @@ namespace TreasureHunt.StateMachine.States
 {
     public sealed class ResultState : IState<RoundOutcome>
     {
-        private readonly GameViewController _viewController;
+        private readonly GamePresenter _presenter;
 
         public event Action RestartRequested;
 
-        public ResultState(GameViewController viewController)
+        public ResultState(GamePresenter presenter)
         {
-            _viewController = viewController;
+            _presenter = presenter;
         }
 
         public void Enter(RoundOutcome outcome)
         {
-            _viewController.RestartClicked += OnRestartClicked;
-            _viewController.ShowResult(outcome);
+            _presenter.RestartClicked += OnRestartClicked;
+            _presenter.ShowResult(outcome);
         }
 
-        public void Exit() => _viewController.RestartClicked -= OnRestartClicked;
+        public void Exit() => _presenter.RestartClicked -= OnRestartClicked;
 
         private void OnRestartClicked() => RestartRequested?.Invoke();
     }

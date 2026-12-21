@@ -7,7 +7,7 @@ namespace TreasureHunt.Gameplay.Models
         public int Id { get; }
         public ChestState State { get; internal set; } = ChestState.Closed;
 
-        public event Action<ChestState> StateChanged;
+        public event Action<int, ChestState> StateChanged;
 
         internal ChestModel(int id)
         {
@@ -16,7 +16,7 @@ namespace TreasureHunt.Gameplay.Models
 
         internal void NotifyStateChanged()
         {
-            StateChanged?.Invoke(State);
+            StateChanged?.Invoke(Id, State);
         }
     }
 }

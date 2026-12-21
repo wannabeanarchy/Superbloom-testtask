@@ -1,0 +1,13 @@
+{
+    "name": "TreasureHunt.PlayMode.Tests",
+    "rootNamespace": "TreasureHunt.PlayMode.Tests",
+    "references": [
+        "TreasureHunt",
+        "UnityEngine.UI",
+        "Unity.TextMeshPro"
+    ],
+    "optionalUnityReferences": [
+        "TestAssemblies"
+    ],
+    "autoReferenced": false
+}

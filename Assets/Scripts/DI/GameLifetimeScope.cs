@@ -15,12 +15,13 @@ namespace TreasureHunt.DI
     public sealed class GameLifetimeScope : LifetimeScope
     {
         [SerializeField] private GameConfigAsset _gameConfig;
+        [SerializeField] private GameView _gameView;
 
         protected override void Configure(IContainerBuilder builder)
         {
             RegisterConfiguration(builder);
             RegisterGameplay(builder);
-            builder.Register<GameViewController>(Lifetime.Singleton);
+            RegisterUI(builder);
             RegisterStateMachine(builder);
             builder.RegisterEntryPoint<GameBootstrap>();
         }
@@ -41,6 +42,12 @@ namespace TreasureHunt.DI
             builder.Register<RewardGenerator>(Lifetime.Singleton);
             builder.Register<RoundFactory>(Lifetime.Singleton);
             builder.Register<Wallet>(Lifetime.Singleton).AsSelf().As<IReadOnlyWallet>();
+        }
+
+        private void RegisterUI(IContainerBuilder builder)
+        {
+            builder.RegisterComponent(_gameView).As<IGameView>();
+            builder.Register<GamePresenter>(Lifetime.Singleton);
         }
 
         private static void RegisterStateMachine(IContainerBuilder builder)

@@ -12,18 +12,21 @@ namespace TreasureHunt.Bootstrap
     {
         private readonly GameConfigStorage _configStorage;
         private readonly GameStateMachine _stateMachine;
-        private readonly GameViewController _viewController;
+        private readonly GamePresenter _presenter;
 
         public GameBootstrap(GameConfigStorage configStorage, GameStateMachine stateMachine,
-            GameViewController viewController)
+            GamePresenter presenter)
         {
             _configStorage = configStorage;
             _stateMachine = stateMachine;
-            _viewController = viewController;
+            _presenter = presenter;
         }
 
         public async UniTask StartAsync(CancellationToken cancellationToken)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+            _presenter.Initialize();
+
             if (!await InitializeConfigAsync(cancellationToken))
                 return;
 
@@ -36,7 +39,7 @@ namespace TreasureHunt.Bootstrap
             while (true)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                _viewController.ShowLoading();
+                _presenter.ShowLoading();
 
                 try
                 {
@@ -50,31 +53,32 @@ namespace TreasureHunt.Bootstrap
                 catch (Exception error)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
+                    UnityEngine.Debug.LogWarning($"Configuration load failed: {error}");
                     if (error is not TimeoutException)
                     {
-                        _viewController.ShowError(error, canRetry: false);
+                        _presenter.ShowLoadingError(canRetry: false);
                         return false;
                     }
 
-                    await WaitForRetryAsync(error, cancellationToken);
+                    await WaitForRetryAsync(cancellationToken);
                 }
             }
         }
 
-        private async UniTask WaitForRetryAsync(Exception error, CancellationToken cancellationToken)
+        private async UniTask WaitForRetryAsync(CancellationToken cancellationToken)
         {
             var retry = new UniTaskCompletionSource();
             void OnRetryClicked() => retry.TrySetResult();
 
-            _viewController.RetryClicked += OnRetryClicked;
+            _presenter.RetryClicked += OnRetryClicked;
             try
             {
-                _viewController.ShowError(error, canRetry: true);
+                _presenter.ShowLoadingError(canRetry: true);
                 await retry.Task.AttachExternalCancellation(cancellationToken);
             }
             finally
             {
-                _viewController.RetryClicked -= OnRetryClicked;
+                _presenter.RetryClicked -= OnRetryClicked;
             }
         }
     }

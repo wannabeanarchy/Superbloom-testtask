@@ -4,7 +4,7 @@ using TreasureHunt.Rewards;
 
 namespace TreasureHunt.Gameplay.Models
 {
-    public sealed class RoundModel
+    public sealed class RoundModel : IReadOnlyRoundModel
     {
         private readonly ChestModel[] _chests;
         private readonly ChestModel _winningChest;

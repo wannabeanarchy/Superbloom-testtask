@@ -5,22 +5,22 @@ namespace TreasureHunt.StateMachine.States
 {
     public sealed class IdleState : IState
     {
-        private readonly GameViewController _viewController;
+        private readonly GamePresenter _presenter;
 
         public event Action StartRequested;
 
-        public IdleState(GameViewController viewController)
+        public IdleState(GamePresenter presenter)
         {
-            _viewController = viewController;
+            _presenter = presenter;
         }
 
         public void Enter()
         {
-            _viewController.StartClicked += OnStartClicked;
-            _viewController.ShowStart();
+            _presenter.StartClicked += OnStartClicked;
+            _presenter.ShowStart();
         }
 
-        public void Exit() => _viewController.StartClicked -= OnStartClicked;
+        public void Exit() => _presenter.StartClicked -= OnStartClicked;
 
         private void OnStartClicked() => StartRequested?.Invoke();
     }

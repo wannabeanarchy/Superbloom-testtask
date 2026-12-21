@@ -7,6 +7,6 @@ namespace TreasureHunt.Gameplay.Models
         int Id { get; }
         ChestState State { get; }
 
-        event Action<ChestState> StateChanged;
+        event Action<int, ChestState> StateChanged;
     }
 }

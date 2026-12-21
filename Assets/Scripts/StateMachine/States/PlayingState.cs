@@ -14,7 +14,7 @@ namespace TreasureHunt.StateMachine.States
         private readonly IGameConfigStorage _configStorage;
         private readonly RoundFactory _roundFactory;
         private readonly Wallet _wallet;
-        private readonly GameViewController _viewController;
+        private readonly GamePresenter _presenter;
         private readonly AsyncDelay _delay;
 
         private RoundModel _roundModel;
@@ -24,12 +24,12 @@ namespace TreasureHunt.StateMachine.States
         public event Action<RoundOutcome> RoundFinished;
 
         public PlayingState(IGameConfigStorage configStorage, RoundFactory roundFactory,
-            Wallet wallet, GameViewController viewController, AsyncDelay delay)
+            Wallet wallet, GamePresenter presenter, AsyncDelay delay)
         {
             _configStorage = configStorage;
             _roundFactory = roundFactory;
             _wallet = wallet;
-            _viewController = viewController;
+            _presenter = presenter;
             _delay = delay;
         }
 
@@ -39,13 +39,13 @@ namespace TreasureHunt.StateMachine.States
             _openingDuration = TimeSpan.FromSeconds(config.OpeningDuration);
             _roundModel = _roundFactory.Create(config);
 
-            _viewController.ChestSelected += OnChestSelected;
-            _viewController.ShowRound(_roundModel);
+            _presenter.ChestSelected += OnChestSelected;
+            _presenter.ShowRound(_roundModel);
         }
 
         public void Exit()
         {
-            _viewController.ChestSelected -= OnChestSelected;
+            _presenter.ChestSelected -= OnChestSelected;
             CancelOpeningDelay();
             _roundModel.CancelOpening();
             _roundModel = null;

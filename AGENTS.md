@@ -38,7 +38,7 @@ Target Unity 6.3 LTS with VContainer, UniTask, uGUI, TextMeshPro and Unity Test 
 - `GameStateMachine` listens to C# events and controls transitions between `IdleState`, `PlayingState` and `ResultState`. States have no references to each other or the machine. Pair subscriptions with unsubscriptions.
 - `RoundModel` owns chest transitions, attempts and the outcome. Keep round rules synchronous and testable without a scene or real-time delays.
 - `PlayingState` owns a fresh `CancellationTokenSource` per opening. Pass its token to the delay. Check operation identity immediately before applying the result. Invalidate and cancel active work on exit. Each operation disposes its own source without clearing a newer one.
-- `Wallet` holds session balances. `GameViewController` binds models to the UI. Views display data and forward input.
+- `Wallet` holds session balances. `GamePresenter` binds read-only models to `IGameView`. Views display data and forward input.
 
 ## Verification and documentation
 

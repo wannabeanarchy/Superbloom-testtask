@@ -47,11 +47,11 @@ namespace TreasureHunt.EditMode.Tests
             round.AttemptsChanged += _ => Assert.Fail("Switching must not spend an attempt.");
             foreach (var chest in round.Chests)
             {
-                chest.StateChanged += state =>
+                chest.StateChanged += (id, state) =>
                 {
                     Assert.AreEqual(state, chest.State);
                     Assert.AreEqual(1, round.Chests.Count(item => item.State == ChestState.Opening));
-                    changes.Add((chest.Id, state));
+                    changes.Add((id, state));
                 };
             }
 
@@ -77,7 +77,7 @@ namespace TreasureHunt.EditMode.Tests
         {
             var round = new RoundModel(1, 2, 0, Prize);
             var states = new List<ChestState>();
-            round.Chests[0].StateChanged += states.Add;
+            round.Chests[0].StateChanged += (_, state) => states.Add(state);
             round.AttemptsChanged += _ => Assert.Fail("Cancelling or winning must not spend an attempt.");
             round.TryStartOpening(0);
             round.CancelOpening();
@@ -107,7 +107,7 @@ namespace TreasureHunt.EditMode.Tests
             round.TryStartOpening(1);
             round.AttemptsChanged += _ => Assert.Fail("Rejected input changed attempts.");
             foreach (var chest in round.Chests)
-                chest.StateChanged += _ => Assert.Fail("Rejected input changed a chest.");
+                chest.StateChanged += (_, _) => Assert.Fail("Rejected input changed a chest.");
 
             Assert.IsFalse(round.TryStartOpening(selectedId));
             Assert.AreEqual(ChestState.Empty, round.Chests[0].State);
