@@ -1,0 +1,16 @@
+{
+    "name": "TreasureHunt.EditMode.Tests",
+    "rootNamespace": "TreasureHunt.EditMode.Tests",
+    "references": [
+        "TreasureHunt",
+        "VContainer",
+        "UniTask"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "optionalUnityReferences": [
+        "TestAssemblies"
+    ],
+    "autoReferenced": false
+}

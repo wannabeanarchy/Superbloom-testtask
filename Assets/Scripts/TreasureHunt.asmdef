@@ -1,0 +1,10 @@
+{
+    "name": "TreasureHunt",
+    "rootNamespace": "TreasureHunt",
+    "references": [
+        "UniTask",
+        "VContainer",
+        "UnityEngine.UI",
+        "Unity.TextMeshPro"
+    ]
+}
