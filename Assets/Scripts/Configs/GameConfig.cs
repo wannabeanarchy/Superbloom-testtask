@@ -8,18 +8,24 @@ namespace TreasureHunt.Configs
     {
         public int ChestCount { get; }
         public int MaxAttempts { get; }
-        public float OpeningDuration { get; }
+        public TimeSpan OpeningDuration { get; }
         public IReadOnlyList<RewardConfig> Rewards { get; }
 
-        public GameConfig(int chestCount, int maxAttempts, float openingDuration,
+        public GameConfig(int chestCount, int maxAttempts, float openingDurationSeconds,
             IEnumerable<RewardConfig> rewards)
         {
             if (chestCount <= 0)
                 throw new ArgumentOutOfRangeException(nameof(chestCount));
             if (maxAttempts <= 0)
                 throw new ArgumentOutOfRangeException(nameof(maxAttempts));
-            if (!float.IsFinite(openingDuration) || openingDuration <= 0)
-                throw new ArgumentOutOfRangeException(nameof(openingDuration));
+            if (!float.IsFinite(openingDurationSeconds) || openingDurationSeconds <= 0 ||
+                openingDurationSeconds > TimeSpan.MaxValue.TotalSeconds)
+                throw new ArgumentOutOfRangeException(nameof(openingDurationSeconds));
+
+            var duration = TimeSpan.FromSeconds(openingDurationSeconds);
+            if (duration == TimeSpan.Zero)
+                throw new ArgumentOutOfRangeException(nameof(openingDurationSeconds),
+                    "Opening duration rounds to zero.");
             if (rewards == null)
                 throw new ArgumentNullException(nameof(rewards));
 
@@ -28,7 +34,7 @@ namespace TreasureHunt.Configs
 
             ChestCount = chestCount;
             MaxAttempts = maxAttempts;
-            OpeningDuration = openingDuration;
+            OpeningDuration = duration;
             Rewards = snapshot.AsReadOnly();
         }
 

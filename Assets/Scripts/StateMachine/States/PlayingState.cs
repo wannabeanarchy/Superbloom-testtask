@@ -36,11 +36,11 @@ namespace TreasureHunt.StateMachine.States
         public void Enter()
         {
             var config = _configStorage.Config;
-            _openingDuration = TimeSpan.FromSeconds(config.OpeningDuration);
+            _openingDuration = config.OpeningDuration;
             _roundModel = _roundFactory.Create(config);
 
             _presenter.ChestSelected += OnChestSelected;
-            _presenter.ShowRound(_roundModel);
+            _presenter.BindRound(_roundModel);
         }
 
         public void Exit()
@@ -62,6 +62,7 @@ namespace TreasureHunt.StateMachine.States
         private void CancelOpeningDelay()
         {
             var previous = _openingCts;
+            // Cancel can resume the previous operation synchronously. Invalidate it first.
             _openingCts = null;
             previous?.Cancel();
         }

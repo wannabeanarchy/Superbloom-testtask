@@ -18,12 +18,22 @@ namespace TreasureHunt.EditMode.Tests
         [TestCase(0, 3, 2f)]
         [TestCase(9, -1, 2f)]
         [TestCase(9, 3, 0f)]
+        [TestCase(9, 3, -1f)]
+        [TestCase(9, 3, float.Epsilon)]
+        [TestCase(9, 3, float.MaxValue)]
         [TestCase(9, 3, float.NaN)]
         [TestCase(9, 3, float.PositiveInfinity)]
         public void RejectsInvalidRoundSettings(int count, int attempts, float duration)
         {
             Assert.Throws<ArgumentOutOfRangeException>(() =>
                 new GameConfig(count, attempts, duration, new[] { Coins, Gems }));
+        }
+
+        [Test]
+        public void ConvertsFractionalSecondsToDuration()
+        {
+            var config = new GameConfig(9, 3, 1.25f, new[] { Coins });
+            Assert.AreEqual(TimeSpan.FromMilliseconds(1250), config.OpeningDuration);
         }
 
         [Test]

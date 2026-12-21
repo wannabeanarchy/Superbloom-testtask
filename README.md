@@ -60,7 +60,7 @@ flowchart TD
 
 Bootstrap offers a manual retry only for `TimeoutException`. Each click starts one new attempt. The local provider performs no network requests, so this path is exercised with a test provider. Missing or invalid local assets require a configuration fix. Cancelling startup stops the retry loop and prevents late failures from reopening the error screen.
 
-`IGameConfigProvider.LoadAsync(token)` returns a validated `GameConfig`. The local provider reads a ScriptableObject. A future remote provider could map server data to the same type. The storage publishes a single immutable snapshot after successful validation and a cancellation check. Gameplay reads it through `IGameConfigStorage` when entering play. Changes to the source take effect in the next session.
+`IGameConfigProvider.LoadAsync(token)` returns a validated `GameConfig`. The local provider reads a ScriptableObject. A future remote provider could map server data to the same type. `GameConfig` converts seconds to a positive `TimeSpan` during validation. The storage publishes a single immutable snapshot after successful validation and a cancellation check. Gameplay reads it through `IGameConfigStorage` when entering play. Changes to the source take effect in the next session.
 
 The runtime accepts any non-empty set of distinct, defined reward types with valid amounts. An Edit Mode test checks that the shipped asset includes Coins and Gems.
 
@@ -94,7 +94,7 @@ A completed `RoundOutcome` carries a nullable reward. A win requires a valid rew
 
 ### Passive View MVP
 
-A single `GamePresenter` binds `IReadOnlyRoundModel` and `IReadOnlyWallet` to `IGameView`. Before loading configuration, `GameBootstrap` calls `GamePresenter.Initialize()` to display balances for every `RewardType` and subscribe to wallet updates once. The view owns the loading error messages. Each chest reports its ID and state, so the presenter updates just that tile. Showing a result or replacing the round detaches old subscriptions. The uGUI view forwards clicks and renders values without access to gameplay commands. Edit Mode tests use `FakeGameView` to observe those same values.
+A single `GamePresenter` binds `IReadOnlyRoundModel` and `IReadOnlyWallet` to `IGameView`. Before loading configuration, `GameBootstrap` calls `GamePresenter.Initialize()` to display balances for every `RewardType` and subscribe to wallet updates once. The view owns the loading error messages. Each chest reports its ID and state, so the presenter updates just that tile. `PlayingState` calls `BindRound` on entry and `UnbindRound` on exit, before cancelling the opening. Rebinding and disposal also detach old subscriptions. The uGUI view forwards clicks and renders values without access to gameplay commands. Edit Mode tests use `FakeGameView` to observe those same values.
 
 ### Test coverage
 

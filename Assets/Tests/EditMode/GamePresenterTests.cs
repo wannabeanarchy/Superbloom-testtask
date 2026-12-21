@@ -38,11 +38,11 @@ namespace TreasureHunt.EditMode.Tests
             presenter.Initialize();
             var oldRound = new RoundModel(3, 2, 0, Prize);
             oldRound.TryStartOpening(2);
-            presenter.ShowRound(oldRound);
+            presenter.BindRound(oldRound);
             Assert.AreEqual(2, view.Attempts);
             Assert.AreEqual(ChestState.Opening, view.Chests[2]);
 
-            presenter.ShowRound(new RoundModel(1, 3, 0, Prize));
+            presenter.BindRound(new RoundModel(1, 3, 0, Prize));
             oldRound.ResolveOpening();
             Assert.AreEqual(3, view.Attempts);
             CollectionAssert.AreEqual(new[] { ChestState.Closed }, view.Chests);
@@ -67,9 +67,9 @@ namespace TreasureHunt.EditMode.Tests
             using var presenter = new GamePresenter(view, new Wallet());
             presenter.Initialize();
             var round = new RoundModel(2, 3, 0, Prize);
-            presenter.ShowRound(round);
+            presenter.BindRound(round);
 
-            Assert.Throws<System.ArgumentNullException>(() => presenter.ShowRound(null));
+            Assert.Throws<System.ArgumentNullException>(() => presenter.BindRound(null));
             round.TryStartOpening(1);
             Assert.AreEqual(ChestState.Opening, view.Chests[1]);
             round.ResolveOpening();
@@ -77,15 +77,15 @@ namespace TreasureHunt.EditMode.Tests
         }
 
         [Test]
-        public void ShowingResultDetachesRoundButKeepsWalletUpdates()
+        public void UnbindingDetachesRoundButKeepsWalletUpdates()
         {
             var view = new FakeGameView();
             var wallet = new Wallet();
             using var presenter = new GamePresenter(view, wallet);
             presenter.Initialize();
             var round = new RoundModel(2, 3, 0, Prize);
-            presenter.ShowRound(round);
-            presenter.ShowResult(RoundOutcome.Loss);
+            presenter.BindRound(round);
+            presenter.UnbindRound();
 
             round.TryStartOpening(1);
             round.ResolveOpening();
@@ -93,6 +93,16 @@ namespace TreasureHunt.EditMode.Tests
             Assert.AreEqual(ChestState.Closed, view.Chests[1]);
             Assert.AreEqual(3, view.Attempts);
             Assert.AreEqual(10, view.Balances[Prize.Type]);
+        }
+
+        [Test]
+        public void LossDisplaysNoPrize()
+        {
+            var view = new FakeGameView();
+            using var presenter = new GamePresenter(view, new Wallet());
+            presenter.Initialize();
+            presenter.ShowResult(RoundOutcome.Loss);
+
             Assert.AreEqual(RoundResult.Lost, view.Result);
             Assert.IsNull(view.Prize);
         }
@@ -104,7 +114,7 @@ namespace TreasureHunt.EditMode.Tests
             var presenter = new GamePresenter(view, new Wallet());
             presenter.Initialize();
             var round = new RoundModel(2, 3, 0, Prize);
-            presenter.ShowRound(round);
+            presenter.BindRound(round);
             presenter.Dispose();
 
             round.TryStartOpening(1);

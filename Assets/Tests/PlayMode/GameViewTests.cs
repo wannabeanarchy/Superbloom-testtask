@@ -118,7 +118,7 @@ namespace TreasureHunt.PlayMode.Tests
             presenter.Initialize();
             var reward = new Reward(RewardType.Coins, 10);
             var round = new RoundModel(2, 1, state == ChestState.Winning ? 0 : 1, reward);
-            presenter.ShowRound(round);
+            presenter.BindRound(round);
             var first = Chest(0);
             var lid = first.transform.Find("Lid").GetComponent<RectTransform>();
             var closed = lid.anchoredPosition;
@@ -127,11 +127,12 @@ namespace TreasureHunt.PlayMode.Tests
 
             Assert.IsFalse(first.interactable);
             Assert.Greater(lid.anchoredPosition.y, closed.y);
+            presenter.UnbindRound();
             presenter.ShowResult(outcome.Value);
             Assert.IsFalse(Chest(1).interactable);
             Assert.IsNull(GameObject.Find("Attempts"));
 
-            presenter.ShowRound(new RoundModel(2, 2, 0, reward));
+            presenter.BindRound(new RoundModel(2, 2, 0, reward));
             Assert.IsTrue(first.interactable);
             Assert.IsTrue(Chest(1).interactable);
             Assert.AreEqual(closed, lid.anchoredPosition);

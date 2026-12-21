@@ -59,7 +59,7 @@ namespace TreasureHunt.UI
 
         public void ShowStart() => _view.ShowStart();
 
-        public void ShowRound(IReadOnlyRoundModel round)
+        public void BindRound(IReadOnlyRoundModel round)
         {
             if (round == null)
                 throw new ArgumentNullException(nameof(round));
@@ -83,14 +83,13 @@ namespace TreasureHunt.UI
 
         public void ShowResult(RoundOutcome outcome)
         {
-            UnbindRound();
             if (outcome.Reward is Reward reward)
                 _view.ShowWin(reward.Type, reward.Amount);
             else
                 _view.ShowLoss();
         }
 
-        internal void UnbindRound()
+        public void UnbindRound()
         {
             if (_roundModel == null)
                 return;
