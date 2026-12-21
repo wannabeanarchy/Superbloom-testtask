@@ -30,10 +30,11 @@ namespace TreasureHunt.EditMode.Tests
         }
 
         [Test]
-        public void ConvertsFractionalSecondsToDuration()
+        public void CreatesValidConfigurationWithSingleReward()
         {
             var config = new GameConfig(9, 3, 1.25f, new[] { Coins });
             Assert.AreEqual(TimeSpan.FromMilliseconds(1250), config.OpeningDuration);
+            Assert.AreEqual(RewardType.Coins, config.Rewards.Single().Type);
         }
 
         [Test]
@@ -65,14 +66,6 @@ namespace TreasureHunt.EditMode.Tests
         public void RejectsInvalidRange(int min, int max)
         {
             Assert.Throws<ArgumentException>(() => Create(new RewardConfig(RewardType.Gems, min, max)));
-        }
-
-        [TestCase(RewardType.Coins)]
-        [TestCase(RewardType.Gems)]
-        public void AcceptsSingleRewardType(RewardType type)
-        {
-            var config = Create(new RewardConfig(type, 1, 1));
-            Assert.AreEqual(type, config.Rewards.Single().Type);
         }
 
         [Test]

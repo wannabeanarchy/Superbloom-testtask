@@ -5,7 +5,7 @@ using TreasureHunt.Rewards;
 
 namespace TreasureHunt.EditMode.Tests
 {
-    public sealed class RewardGeneratorTests
+    public sealed class RewardTests
     {
         [TestCase(RewardType.Coins, 0)]
         [TestCase(RewardType.Gems, -1)]

@@ -8,7 +8,7 @@ namespace TreasureHunt.EditMode.Tests
     public sealed class WalletTests
     {
         [Test]
-        public void AccumulatesRewardsIndependentlyAcrossRounds()
+        public void AccumulatesBalancesIndependentlyPerCurrency()
         {
             var wallet = new Wallet();
             Assert.AreEqual(0L, wallet.GetBalance(RewardType.Gems));

@@ -11,6 +11,12 @@ namespace TreasureHunt.EditMode.Tests
     {
         private static readonly Reward Prize = new Reward(RewardType.Gems, 5);
 
+        [Test]
+        public void WinningOutcomeRejectsMissingReward()
+        {
+            Assert.Throws<ArgumentException>(() => new RoundOutcome(default));
+        }
+
         [TestCase(0, 1, 0)]
         [TestCase(3, 0, 0)]
         [TestCase(3, 1, -1)]

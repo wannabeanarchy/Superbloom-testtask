@@ -10,7 +10,7 @@ namespace TreasureHunt.EditMode.Tests
         private static readonly Reward Prize = new Reward(RewardType.Coins, 10);
 
         [Test]
-        public void ShowsExistingBalancesAndStopsListeningOnDispose()
+        public void DisposeDetachesWalletAndRoundEvents()
         {
             var wallet = new Wallet();
             wallet.Add(Prize);
@@ -23,10 +23,18 @@ namespace TreasureHunt.EditMode.Tests
             Assert.AreEqual(0, view.Balances[RewardType.Gems]);
             Assert.AreEqual(10, view.Balances[RewardType.Coins]);
 
+            var round = new RoundModel(2, 3, 0, Prize);
+            presenter.BindRound(round);
             wallet.Add(Prize);
             Assert.AreEqual(20, view.Balances[RewardType.Coins]);
+
             presenter.Dispose();
             wallet.Add(Prize);
+            round.TryStartOpening(1);
+            round.ResolveOpening();
+
+            Assert.AreEqual(ChestState.Closed, view.Chests[1]);
+            Assert.AreEqual(3, view.Attempts);
             Assert.AreEqual(20, view.Balances[RewardType.Coins]);
         }
 
@@ -42,6 +50,12 @@ namespace TreasureHunt.EditMode.Tests
             Assert.AreEqual(2, view.Attempts);
             Assert.AreEqual(ChestState.Opening, view.Chests[2]);
 
+            Assert.Throws<System.ArgumentNullException>(() => presenter.BindRound(null));
+            oldRound.ResolveOpening();
+            Assert.AreEqual(ChestState.Empty, view.Chests[2]);
+            Assert.AreEqual(1, view.Attempts);
+
+            oldRound.TryStartOpening(1);
             presenter.BindRound(new RoundModel(1, 3, 0, Prize));
             oldRound.ResolveOpening();
             Assert.AreEqual(3, view.Attempts);
@@ -49,31 +63,21 @@ namespace TreasureHunt.EditMode.Tests
         }
 
         [Test]
-        public void ResultDisplaysPrizeWithoutCreditingWallet()
+        public void ShowingResultsDoesNotCreditWalletOrRetainPreviousPrize()
         {
             var view = new FakeGameView();
             using var presenter = new GamePresenter(view, new Wallet());
             presenter.Initialize();
             presenter.ShowResult(new RoundOutcome(Prize));
 
+            Assert.AreEqual(RoundResult.Won, view.Result);
             Assert.AreEqual((Prize.Type, Prize.Amount), view.Prize);
             Assert.AreEqual(0, view.Balances[Prize.Type]);
-        }
 
-        [Test]
-        public void InvalidRoundKeepsCurrentSubscriptions()
-        {
-            var view = new FakeGameView();
-            using var presenter = new GamePresenter(view, new Wallet());
-            presenter.Initialize();
-            var round = new RoundModel(2, 3, 0, Prize);
-            presenter.BindRound(round);
-
-            Assert.Throws<System.ArgumentNullException>(() => presenter.BindRound(null));
-            round.TryStartOpening(1);
-            Assert.AreEqual(ChestState.Opening, view.Chests[1]);
-            round.ResolveOpening();
-            Assert.AreEqual(2, view.Attempts);
+            presenter.ShowResult(RoundOutcome.Loss);
+            Assert.AreEqual(RoundResult.Lost, view.Result);
+            Assert.IsNull(view.Prize);
+            Assert.AreEqual(0, view.Balances[Prize.Type]);
         }
 
         [Test]
@@ -93,34 +97,6 @@ namespace TreasureHunt.EditMode.Tests
             Assert.AreEqual(ChestState.Closed, view.Chests[1]);
             Assert.AreEqual(3, view.Attempts);
             Assert.AreEqual(10, view.Balances[Prize.Type]);
-        }
-
-        [Test]
-        public void LossDisplaysNoPrize()
-        {
-            var view = new FakeGameView();
-            using var presenter = new GamePresenter(view, new Wallet());
-            presenter.Initialize();
-            presenter.ShowResult(RoundOutcome.Loss);
-
-            Assert.AreEqual(RoundResult.Lost, view.Result);
-            Assert.IsNull(view.Prize);
-        }
-
-        [Test]
-        public void DisposeDetachesChestAndAttemptEvents()
-        {
-            var view = new FakeGameView();
-            var presenter = new GamePresenter(view, new Wallet());
-            presenter.Initialize();
-            var round = new RoundModel(2, 3, 0, Prize);
-            presenter.BindRound(round);
-            presenter.Dispose();
-
-            round.TryStartOpening(1);
-            round.ResolveOpening();
-            Assert.AreEqual(ChestState.Closed, view.Chests[1]);
-            Assert.AreEqual(3, view.Attempts);
         }
     }
 }
