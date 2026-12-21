@@ -11,6 +11,10 @@ The project targets Unity 6.3 LTS (6000.3.1f1), VContainer, UniTask, uGUI and Te
 
 `IGameConfigProvider.LoadAsync(token)` returns a validated `GameConfig`. The local provider reads a ScriptableObject. A future remote provider could map server data to the same type. The storage publishes a single immutable snapshot after successful validation and a cancellation check. Gameplay reads it through `IGameConfigStorage` when entering play. Changes to the source take effect in the next session.
 
+The runtime accepts any non-empty set of distinct, defined reward types with valid amounts. An Edit Mode test checks that the shipped asset includes Coins and Gems.
+
+A future remote provider must pass the cancellation token to the network request and enforce a timeout. Storage discards late results after cancellation, but a retry must wait for the pending load to finish. If the provider ignores cancellation and never returns, initialization stays blocked.
+
 ### Game flow
 
 The state machine subscribes to events from three states. States have no dependency on the machine or on each other.
