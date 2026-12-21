@@ -2,6 +2,8 @@
 
 Open chests one at a time to find the treasure before your attempts run out. Select a different chest during opening to switch targets for free. Only a completed miss costs an attempt. A win adds Coins or Gems to your session balance.
 
+<img src="Docs/gameplay.png" width="360" alt="Treasure Hunt with the fifth chest opening and three attempts left">
+
 ## Getting started
 
 1. Install Unity 6.3 LTS (`6000.3.1f1`) through Unity Hub, with build support for your target platform. Install Git and make sure Unity can find it on your PATH.
@@ -56,19 +58,11 @@ flowchart TD
 
 ### Startup and configuration
 
-`GameLifetimeScope` wires the dependencies for one scene. Its only entry point, `GameBootstrap`, awaits `GameConfigStorage.InitializeAsync(token)` before starting `GameStateMachine`. VContainer passes the asset directly to the local provider via `WithParameter`. Only one initialization can run at a time.
+`GameLifetimeScope` wires the scene through VContainer. `GameBootstrap` initializes the wallet display, loads a validated configuration and starts the state machine. Only timeouts offer a retry. Invalid local settings require an asset fix.
 
-Bootstrap offers a manual retry only for `TimeoutException`. Each click starts one new attempt. The local provider performs no network requests, so this path is exercised with a test provider. Missing or invalid local assets require a configuration fix. Cancelling startup stops the retry loop and prevents late failures from reopening the error screen.
+`GameConfig` converts seconds to a positive `TimeSpan` and copies reward ranges into an immutable session snapshot. To use remote settings, replace the local `IGameConfigProvider` in the scope. The new provider must enforce a timeout and pass cancellation to the request. Storage rejects late results but cannot stop a request that ignores cancellation.
 
-`IGameConfigProvider.LoadAsync(token)` returns a validated `GameConfig`. The local provider reads a ScriptableObject. A future remote provider could map server data to the same type. `GameConfig` converts seconds to a positive `TimeSpan` during validation. The storage publishes a single immutable snapshot after successful validation and a cancellation check. Gameplay reads it through `IGameConfigStorage` when entering play. Changes to the source take effect in the next session.
-
-The runtime accepts any non-empty set of distinct, defined reward types with valid amounts. An Edit Mode test checks that the shipped asset includes Coins and Gems.
-
-A future remote provider must pass the cancellation token to the network request and enforce a timeout. Storage discards late results after cancellation, but a retry must wait for the pending load to finish. If the provider ignores cancellation and never returns, initialization stays blocked.
-
-### Game flow
-
-The state machine subscribes to events from three states. States have no dependency on the machine or on each other.
+### Game flow and design decisions
 
 | State | Event | Next state |
 | --- | --- | --- |
@@ -76,34 +70,38 @@ The state machine subscribes to events from three states. States have no depende
 | Playing | RoundFinished(outcome) | Result |
 | Result | RestartRequested | Playing |
 
-`RoundModel` owns the chest states, remaining attempts and outcome. `RoundFactory` selects one winning chest and generates one reward when it creates a round. Only a completed miss costs an attempt. A win credits the session wallet once before the result screen opens. The UI displays all currency balances throughout the session.
+**Separate states.** A single controller with an enum would require fewer classes. Separate states make each input subscription and its cleanup explicit. Only `PlayingState` owns asynchronous work during a round. The states signal transitions through events and have no references to each other.
 
-`PlayingState` reads the duration once per round. The injected `AsyncDelay` uses one scaled Unity clock for both the bottom-up fill and completion. Each progress callback checks the active cancellation source before updating the view. Changing chest state clears its fill. Tests can deliver progress and completion in any order. It ignores invalid selections before cancelling any work. Switching chests closes the previous chest immediately and starts a fresh delay. After awaiting, only the current operation may resolve the opening. The identity check and resolution run together on the Unity main thread. On exit, the state detaches input and round display handlers before cancelling the delay and rolling back the model. This prevents a final state notification from reaching buttons that Unity has already destroyed during scene unload. Each operation disposes its own token source without clearing a newer operation.
+**One winner per round.** `RoundFactory` selects the winning chest and generates a reward up front. This keeps `RoundModel` deterministic and makes failures easy to replay. Rolling with probability `1 / remaining chests` on each completed opening gives the same win distribution but requires randomness during play.
 
-#### Why select the winning chest up front?
+**Cancellation and progress.** When the player switches from A to B and back to A, the first and last operations share a chest ID. Each opening owns a fresh `CancellationTokenSource` so `PlayingState` can distinguish them. It invalidates the previous source before calling `Cancel()` and checks identity on every progress update and immediately before resolving the result. Each operation disposes its own source.
 
-Choosing the winner in `RoundFactory` keeps randomness out of `RoundModel`. Given the same initial conditions and player actions, the round always produces the same result. This makes failures easy to reproduce in tests and lets us identify the winning chest even after a loss.
+`ScaledDelay` uses the same Unity clock for the bottom-up fill and completion. Switching targets resets the previous fill immediately. An unexpected delay failure rolls the active chest back to closed without spending an attempt and propagates the exception. A network-backed version would also need player-facing feedback for recoverable errors.
 
-We could instead roll for a win on each completed opening with probability `1 / remaining chests`, counting the selected chest among those remaining. This gives the same win distribution, but requires tracking how many chests remain and supplying randomness during play. Cancelled openings would have to skip the roll entirely.
+### Rewards and presentation
 
-### Rewards and balances
+`RewardGenerator` selects a configured currency uniformly and an amount within its inclusive range. A win credits the wallet once before showing the result. A loss carries a null reward.
 
-`RewardGenerator.Generate(GameConfig)` uses validated ranges. It picks a configured type uniformly and includes both amount limits. The `Reward` constructor also checks the type so callers outside the generator cannot create unknown currencies. The `Enum.IsDefined(Type, object)` overload boxes the enum. We accept that cost once per round and would revisit it if profiling showed a bottleneck.
-
-A completed `RoundOutcome` carries a nullable reward. A win requires a valid reward. A loss carries `null`. The UI reads totals and subscribes to `BalanceChanged` through `IReadOnlyWallet`. The gameplay layer credits the same `Wallet` instance.
-
-### Passive View MVP
-
-A single `GamePresenter` binds `IReadOnlyRoundModel` and `IReadOnlyWallet` to `IGameView`. Before loading configuration, `GameBootstrap` calls `GamePresenter.Initialize()` to display balances for every `RewardType` and subscribe to wallet updates once. The view owns the loading error messages. Each chest reports its ID and state, so the presenter updates just that tile. `PlayingState` calls `BindRound` on entry and `UnbindRound` on exit, before cancelling the opening. Rebinding and disposal also detach old subscriptions. The uGUI view forwards clicks and renders values without access to gameplay commands. Edit Mode tests use `FakeGameView` to observe those same values.
+`GamePresenter` binds read-only round and wallet models to `IGameView`. Each chest reports its ID and state so only that tile changes. `PlayingState` calls `BindRound` on entry and `UnbindRound` before cancelling on exit. This prevents a final state notification from reaching destroyed buttons during scene unload.
 
 ### Test coverage
 
-Edit Mode tests cover round rules, wallet balances, configuration validation and cancellation. The key regression case is A → B → A with delayed cancellation of the first A. Only the last A may resolve. Other cases include repeated clicks, leaving play during a delay and winning on the last attempt.
+Edit Mode tests use a controllable delay to deliver stale progress, cancellation and completion in any order, including A → B → A. They also cover configuration, round rules, wallet balances and both outcomes.
 
-Play Mode tests load the Game scene and exercise chest selection, cancellation, input after a win or loss, callback replacement, currency item reuse and reloading the scene during an active opening. The selection test expects at least two chests and a nonzero opening duration. Run both suites in the Unity Test Runner.
+The Play Mode end-to-end test loads the Game scene, clicks through a round with the real timer and checks the result, wallet and board after **Play Again**. Either random outcome is valid. Other tests cover input, fill reset and reloading during an opening. UI waits use a real-time timeout.
 
 ## Limitations and next steps
 
 - Balances live in memory across rounds and reset when the scene reloads. Persistent accounts would require a separate storage policy.
 - The board scrolls vertically in three columns. For a wider range of devices I would adapt the column count and verify readability on physical phones.
 - Labels use English strings and currency enum names. A localized version would need display names separate from the identifiers.
+
+## AI usage
+
+I used Codex as a pair programming tool throughout the assignment. I guided the architecture, evaluated implementation alternatives and reviewed the generated code. Codex generated implementation code for the game logic, configuration, rewards and UI, wrote automated tests and helped draft this README.
+
+I made the final decisions on state ownership, configuration loading, MVP responsibilities and cancellation handling. For example, I chose to load configuration in the bootstrap and give a single presenter read-only access to the round and wallet. I also questioned whether we needed a separate object to identify each opening.
+
+While reviewing the A → B → A scenario, I spotted a gap in the proposed API. Codex suggested that `ChestOpeningController` keep the `CancellationTokenSource` private and return only a `bool`. It also suggested that `PlayingState` verify which opening was still active before calling `ResolveOpening()`. I pointed out that the boolean only reported completion. It gave the caller no way to distinguish the first opening of A from the second.
+
+The revised design gives `PlayingState` ownership of a fresh `CancellationTokenSource` for each opening. After the delay, it can compare the source for that specific opening with the active one immediately before applying the result.
