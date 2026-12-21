@@ -1,9 +1,58 @@
-# Superbloom-testtask
-Treasure Hunt mini-game in Unity
+# Treasure Hunt
+
+Open chests one at a time to find the treasure before your attempts run out. Select a different chest during opening to switch targets for free. Only a completed miss costs an attempt. A win adds Coins or Gems to your session balance.
+
+## Getting started
+
+1. Install Unity 6.3 LTS (`6000.3.1f1`) through Unity Hub, with build support for your target platform. Install Git and make sure Unity can find it on your PATH.
+2. Run `git clone https://github.com/wannabeanarchy/Superbloom-testtask.git` and add the cloned project folder to Unity Hub.
+3. Open the project and wait for Package Manager to restore dependencies. The first import requires network access. The manifest pins UniTask 2.5.10 and VContainer 1.17.0 via Git.
+4. Open [Game.unity](Assets/Scenes/Game.unity), enter Play Mode and click **Start Game**. After a win or loss, click **Play Again**.
+
+### Build a player
+
+Open **File → Build Profiles**, select the target platform and switch to it if needed. Confirm that `Assets/Scenes/Game.unity` is enabled and first in the scene list. Choose **Build and Run** and select an output folder outside the project. The project includes one gameplay scene.
+
+### Run the tests
+
+Open **Window → General → Test Runner**. Choose **EditMode** and click **Run All**, then repeat for **PlayMode**. Use the shipped configuration for the scene tests.
+
+## Configuration
+
+Select [GameConfig.asset](Assets/ScriptableObjects/GameConfig.asset) in the Inspector before entering Play Mode. Restart Play Mode to apply changes.
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| Chest Count | 9 | Closed chests per round |
+| Max Attempts | 3 | Completed misses allowed |
+| Opening Duration | 2 | Seconds of scaled game time per opening |
+| Coins | 10–100 | Inclusive reward range |
+| Gems | 1–10 | Inclusive reward range |
+
+When attempts equal or exceed the chest count, opening every available chest guarantees a win. To add a currency, extend `RewardType` and add its range to the asset. The wallet UI creates a counter for each enum value.
 
 ## Architecture
 
-The project targets Unity 6.3 LTS (6000.3.1f1), VContainer, UniTask, uGUI and TextMeshPro.
+```mermaid
+flowchart TD
+    Bootstrap[GameBootstrap] --> Storage[GameConfigStorage]
+    Storage --> Provider[IGameConfigProvider]
+    Bootstrap --> Machine[GameStateMachine]
+    Machine --> Idle[IdleState]
+    Machine --> Playing[PlayingState]
+    Machine --> Result[ResultState]
+    Playing --> Factory[RoundFactory]
+    Factory --> Generator[RewardGenerator]
+    Factory -->|creates| Round[RoundModel]
+    Playing -->|opens and resolves| Round
+    Playing -->|credits| Wallet
+    Idle --> Presenter[GamePresenter]
+    Playing --> Presenter
+    Result --> Presenter
+    Presenter -->|reads| Round
+    Presenter -->|reads| Wallet
+    Presenter --> View[IGameView]
+```
 
 ### Startup and configuration
 
@@ -27,9 +76,9 @@ The state machine subscribes to events from three states. States have no depende
 | Playing | RoundFinished(outcome) | Result |
 | Result | RestartRequested | Playing |
 
-`RoundModel` owns the chest states, remaining attempts and outcome. `RoundFactory` selects one winning chest and generates one reward when it creates a round. Only a completed miss costs an attempt. A win credits the session wallet once before the result screen opens. The UI displays all configured balances throughout the session.
+`RoundModel` owns the chest states, remaining attempts and outcome. `RoundFactory` selects one winning chest and generates one reward when it creates a round. Only a completed miss costs an attempt. A win credits the session wallet once before the result screen opens. The UI displays all currency balances throughout the session.
 
-`PlayingState` reads the duration once per round. Its `AsyncDelay` delegate uses scaled Unity time in play and lets tests complete delays in any order. It ignores invalid selections before cancelling any work. Switching chests closes the previous chest immediately and starts a fresh delay. After awaiting, only the current operation may resolve the opening. The identity check and resolution run together on the Unity main thread. On exit, the state unsubscribes from input, invalidates the operation and cancels it. Each operation disposes its own token source without clearing a newer operation.
+`PlayingState` reads the duration once per round. Its `AsyncDelay` delegate uses scaled Unity time in play and lets tests complete delays in any order. It ignores invalid selections before cancelling any work. Switching chests closes the previous chest immediately and starts a fresh delay. After awaiting, only the current operation may resolve the opening. The identity check and resolution run together on the Unity main thread. On exit, the state detaches input and round display handlers before cancelling the delay and rolling back the model. This prevents a final state notification from reaching buttons that Unity has already destroyed during scene unload. Each operation disposes its own token source without clearing a newer operation.
 
 #### Why select the winning chest up front?
 
@@ -47,8 +96,14 @@ A completed `RoundOutcome` carries a nullable reward. A win requires a valid rew
 
 A single `GamePresenter` binds `IReadOnlyRoundModel` and `IReadOnlyWallet` to `IGameView`. Before loading configuration, `GameBootstrap` calls `GamePresenter.Initialize()` to display balances for every `RewardType` and subscribe to wallet updates once. The view owns the loading error messages. Each chest reports its ID and state, so the presenter updates just that tile. Showing a result or replacing the round detaches old subscriptions. The uGUI view forwards clicks and renders values without access to gameplay commands. Edit Mode tests use `FakeGameView` to observe those same values.
 
-### Tests
+### Test coverage
 
 Edit Mode tests cover round rules, wallet balances, configuration validation and cancellation. The key regression case is A → B → A with delayed cancellation of the first A. Only the last A may resolve. Other cases include repeated clicks, leaving play during a delay and winning on the last attempt.
 
-Play Mode tests load the Game scene and exercise chest selection, cancellation, input after a win or loss, callback replacement and currency item reuse. The selection test expects at least two chests and a nonzero opening duration. Run both suites in the Unity Test Runner.
+Play Mode tests load the Game scene and exercise chest selection, cancellation, input after a win or loss, callback replacement, currency item reuse and reloading the scene during an active opening. The selection test expects at least two chests and a nonzero opening duration. Run both suites in the Unity Test Runner.
+
+## Limitations and next steps
+
+- Balances live in memory across rounds and reset when the scene reloads. Persistent accounts would require a separate storage policy.
+- The board scrolls vertically in three columns. For a wider range of devices I would adapt the column count and verify readability on physical phones.
+- Labels use English strings and currency enum names. A localized version would need display names separate from the identifiers.
