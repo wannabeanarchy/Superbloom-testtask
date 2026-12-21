@@ -12,6 +12,7 @@ GameObject:
   - component: {fileID: 1566389889803475232}
   - component: {fileID: 6639137506667271847}
   - component: {fileID: 672250249177018073}
+  - component: {fileID: 1380959578316201289}
   m_Layer: 0
   m_Name: RewardItemView
   m_TagString: Untagged
@@ -92,6 +93,26 @@ MonoBehaviour:
   m_EditorClassIdentifier: TreasureHunt::TreasureHunt.UI.RewardItemView
   _currencyLabel: {fileID: 6918305128289947060}
   _balanceLabel: {fileID: 5638507719160853613}
+--- !u!114 &1380959578316201289
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2541655773067895786}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 306cc8c2b49d7114eaa3623786fc2126, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.LayoutElement
+  m_IgnoreLayout: 0
+  m_MinWidth: 0
+  m_MinHeight: -1
+  m_PreferredWidth: 312
+  m_PreferredHeight: -1
+  m_FlexibleWidth: -1
+  m_FlexibleHeight: -1
+  m_LayoutPriority: 1
 --- !u!1 &5798097595906733927
 GameObject:
   m_ObjectHideFlags: 0
@@ -124,10 +145,10 @@ RectTransform:
   m_Children: []
   m_Father: {fileID: 8713521382996571229}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0.5, y: 0.5}
-  m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 58, y: 0}
-  m_SizeDelta: {x: 170, y: 56}
+  m_AnchorMin: {x: 0.4, y: 0.5}
+  m_AnchorMax: {x: 1, y: 0.5}
+  m_AnchoredPosition: {x: -4.5, y: 0}
+  m_SizeDelta: {x: -17, y: 56}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &4212153944386707860
 CanvasRenderer:
@@ -261,10 +282,10 @@ RectTransform:
   m_Children: []
   m_Father: {fileID: 8713521382996571229}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0.5, y: 0.5}
-  m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -89, y: 0}
-  m_SizeDelta: {x: 108, y: 56}
+  m_AnchorMin: {x: 0, y: 0.5}
+  m_AnchorMax: {x: 0.4, y: 0.5}
+  m_AnchoredPosition: {x: 4.5, y: 0}
+  m_SizeDelta: {x: -17, y: 56}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &3859230676762332677
 CanvasRenderer:

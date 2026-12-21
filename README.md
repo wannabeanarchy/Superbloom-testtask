@@ -31,7 +31,7 @@ Select [GameConfig.asset](Assets/ScriptableObjects/GameConfig.asset) in the Insp
 | Coins | 10–100 | Inclusive reward range |
 | Gems | 1–10 | Inclusive reward range |
 
-When attempts equal or exceed the chest count, opening every available chest guarantees a win. To add a currency, extend `RewardType` and add its range to the asset. The wallet UI creates a counter for each enum value.
+When attempts equal or exceed the chest count, opening every available chest guarantees a win. To add a currency, extend `RewardType` and add its range to the asset. For example, add `Stars = 2` and a Stars entry in the Rewards list. The wallet creates a counter for each enum value and adjusts the widths to fit three currencies.
 
 ## Architecture
 
@@ -88,20 +88,18 @@ flowchart TD
 
 Edit Mode tests use a controllable delay to deliver stale progress, cancellation and completion in any order, including A → B → A. They also cover configuration, round rules, wallet balances and both outcomes.
 
-The Play Mode end-to-end test loads the Game scene, clicks through a round with the real timer and checks the result, wallet and board after **Play Again**. Either random outcome is valid. Other tests cover input, fill reset and reloading during an opening. UI waits use a real-time timeout.
+The Play Mode end-to-end test loads the Game scene, clicks through a round with the real timer and checks the result, wallet and board after **Play Again**. Either random outcome is valid. It checks the credited currency against the configured reward range. Other tests cover input, fill reset, scene reload, large reward formatting and the three-counter layout. The opening timeout accounts for the configured duration and game time scale.
 
 ## Limitations and next steps
 
 - Balances live in memory across rounds and reset when the scene reloads. Persistent accounts would require a separate storage policy.
-- The board scrolls vertically in three columns. For a wider range of devices I would adapt the column count and verify readability on physical phones.
+- The board scrolls vertically in three columns and creates one view per chest. For much larger boards I would reuse views as they scroll off screen and set configuration limits based on device performance. For a wider range of devices I would adapt the column count and verify readability on physical phones.
 - Labels use English strings and currency enum names. A localized version would need display names separate from the identifiers.
 
 ## AI usage
 
-I used Codex as a pair programming tool throughout the assignment. I guided the architecture, evaluated implementation alternatives and reviewed the generated code. Codex generated implementation code for the game logic, configuration, rewards and UI, wrote automated tests and helped draft this README.
+I used Codex as a pair programming tool. I set the architectural direction, compared alternatives and reviewed the generated code. Codex wrote the implementation and automated tests based on those decisions and helped draft this README.
 
-I made the final decisions on state ownership, configuration loading, MVP responsibilities and cancellation handling. For example, I chose to load configuration in the bootstrap and give a single presenter read-only access to the round and wallet. I also questioned whether we needed a separate object to identify each opening.
+I challenged the initial design for rapid chest switching (A → B → A). Codex proposed keeping the cancellation source inside `ChestOpeningController` and returning only a boolean. I pointed out that `PlayingState` would have no way to tell which opening of A had completed.
 
-While reviewing the A → B → A scenario, I spotted a gap in the proposed API. Codex suggested that `ChestOpeningController` keep the `CancellationTokenSource` private and return only a `bool`. It also suggested that `PlayingState` verify which opening was still active before calling `ResolveOpening()`. I pointed out that the boolean only reported completion. It gave the caller no way to distinguish the first opening of A from the second.
-
-The revised design gives `PlayingState` ownership of a fresh `CancellationTokenSource` for each opening. After the delay, it can compare the source for that specific opening with the active one immediately before applying the result.
+I chose to give `PlayingState` ownership of a fresh `CancellationTokenSource` for each opening. It checks the source against the active one before updating progress or resolving the result.

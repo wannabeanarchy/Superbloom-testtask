@@ -68,7 +68,7 @@ namespace TreasureHunt.UI
         }
 
         public void ShowWin(RewardType type, int amount) =>
-            ShowResult("Treasure found!", $"+{amount} {type}");
+            ShowResult("Treasure found!", $"+{amount:N0} {type}");
 
         public void ShowLoss() => ShowResult("Out of attempts", "Try your luck in a new round.");
 

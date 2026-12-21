@@ -1,6 +1,11 @@
 using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
 using NUnit.Framework;
 using TMPro;
+using TreasureHunt.Configs;
+using TreasureHunt.DI;
 using TreasureHunt.Gameplay.Models;
 using TreasureHunt.Rewards;
 using TreasureHunt.UI;
@@ -9,6 +14,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
+using VContainer;
 
 namespace TreasureHunt.PlayMode.Tests
 {
@@ -22,7 +28,6 @@ namespace TreasureHunt.PlayMode.Tests
             yield return SceneManager.LoadSceneAsync("Game");
             _view = Object.FindFirstObjectByType<GameView>();
             Assert.IsNotNull(_view, "Game scene must contain an active GameView.");
-            // The button is active in the saved scene before bootstrap wires the game.
             yield return WaitFor(() => _view.GetComponentInChildren<RewardItemView>() != null &&
                 GameObject.Find("Start Game") != null, "wallet and Start Game button");
         }
@@ -164,20 +169,54 @@ namespace TreasureHunt.PlayMode.Tests
             Assert.AreEqual("42", coins.text);
         }
 
+        [Test]
+        public void LargeRewardUsesTheSameNumberFormatAsTheWallet()
+        {
+            const int amount = 10000;
+            _view.SetBalance(RewardType.Coins, amount);
+            _view.ShowWin(RewardType.Coins, amount);
+
+            var balance = Balance(nameof(RewardType.Coins)).text;
+            Assert.AreEqual(amount.ToString("N0"), balance);
+            Assert.AreEqual($"+{balance} Coins", Find<TMP_Text>("Message").text);
+        }
+
+        [Test]
+        public void WalletFitsThreeCountersWithoutOverlap()
+        {
+            var row = Find<RectTransform>("Balances");
+            var template = row.GetComponentInChildren<RewardItemView>();
+            while (row.childCount < 3)
+                Object.Instantiate(template, row);
+
+            Canvas.ForceUpdateCanvases();
+            var previousRight = row.rect.xMin;
+            foreach (RectTransform item in row)
+            {
+                var bounds = RectTransformUtility.CalculateRelativeRectTransformBounds(row, item);
+                Assert.GreaterOrEqual(bounds.min.x, previousRight - 0.1f);
+                Assert.LessOrEqual(bounds.max.x, row.rect.xMax + 0.1f);
+                Assert.Greater(item.rect.width, 0f);
+                previousRight = bounds.max.x;
+                foreach (var label in item.GetComponentsInChildren<TMP_Text>())
+                    Assert.IsFalse(label.isTextOverflowing, label.text);
+            }
+        }
+
         [UnityTest]
         public IEnumerator CompleteRoundAndPlayAgainPreservesWalletAndResetsBoard()
         {
-            var coins = Balance("Coins");
-            var gems = Balance("Gems");
-            Assert.AreEqual("0", coins.text);
-            Assert.AreEqual("0", gems.text);
+            var scope = Object.FindFirstObjectByType<GameLifetimeScope>();
+            var config = scope.Container.Resolve<IGameConfigStorage>().Config;
+            var timeout = config.OpeningDuration.TotalSeconds / Mathf.Max(Time.timeScale, 0.01f) + 5;
+            Assert.That(ReadBalances().Values, Is.All.EqualTo(0L));
             Click(Find<Button>("Start Game").gameObject);
 
             var attempts = Find<TMP_Text>("Attempts");
-            var initial = attempts.text;
-            var count = Find<Transform>("Chests").childCount;
-            Assert.IsTrue(int.TryParse(initial.Replace("Attempts left: ", ""), out var remaining), initial);
-            Assert.Greater(remaining, 0);
+            var remaining = config.MaxAttempts;
+            var count = config.ChestCount;
+            Assert.AreEqual(count, Find<Transform>("Chests").childCount);
+            Assert.AreEqual($"Attempts left: {remaining}", attempts.text);
             var won = false;
             for (var index = 0; index < count && remaining > 0; index++)
             {
@@ -185,7 +224,7 @@ namespace TreasureHunt.PlayMode.Tests
                 var label = Find<TMP_Text>("Label", chest.transform);
                 Click(chest.gameObject);
                 Assert.AreEqual("Opening...", label.text);
-                yield return WaitFor(() => label.text != "Opening...", $"chest {index + 1} to open");
+                yield return WaitFor(() => label.text != "Opening...", $"chest {index + 1} to open", timeout);
                 Assert.IsFalse(chest.interactable);
                 won = label.text == "Treasure!";
                 if (won)
@@ -199,22 +238,20 @@ namespace TreasureHunt.PlayMode.Tests
 
             Assert.IsTrue(won || remaining == 0, "Round ended before the last attempt.");
             Assert.AreEqual(won ? "Treasure found!" : "Out of attempts", Find<TMP_Text>("Title").text);
+            var totals = ReadBalances();
+            var credited = totals.Where(pair => pair.Value > 0).ToArray();
+            Assert.AreEqual(won ? 1 : 0, credited.Length);
             if (won)
             {
-                Assert.AreNotEqual(coins.text == "0", gems.text == "0", "Exactly one currency should increase.");
-                var reward = coins.text == "0" ? $"+{gems.text} Gems" : $"+{coins.text} Coins";
-                Assert.AreEqual(reward, Find<TMP_Text>("Message").text);
-            }
-            else
-            {
-                Assert.AreEqual("0", coins.text);
-                Assert.AreEqual("0", gems.text);
+                var prize = credited.Single();
+                var range = config.Rewards.Single(reward => reward.Type == prize.Key);
+                Assert.That(prize.Value, Is.InRange((long)range.MinAmount, (long)range.MaxAmount));
+                Assert.AreEqual($"+{prize.Value:N0} {prize.Key}", Find<TMP_Text>("Message").text);
             }
 
-            var totals = (coins.text, gems.text);
             Click(Find<Button>("Play Again").gameObject);
-            Assert.AreEqual(totals, (Balance("Coins").text, Balance("Gems").text));
-            Assert.AreEqual(initial, Find<TMP_Text>("Attempts").text);
+            CollectionAssert.AreEquivalent(totals, ReadBalances());
+            Assert.AreEqual($"Attempts left: {config.MaxAttempts}", Find<TMP_Text>("Attempts").text);
             Assert.AreEqual(count, Find<Transform>("Chests").childCount);
             for (var index = 0; index < count; index++)
             {
@@ -222,6 +259,22 @@ namespace TreasureHunt.PlayMode.Tests
                 Assert.IsTrue(chest.interactable);
                 Assert.AreEqual($"Chest {index + 1}", Find<TMP_Text>("Label", chest.transform).text);
             }
+        }
+
+        private Dictionary<RewardType, long> ReadBalances()
+        {
+            var totals = new Dictionary<RewardType, long>();
+            foreach (RewardType type in System.Enum.GetValues(typeof(RewardType)))
+            {
+                var text = Balance(type.ToString()).text;
+                Assert.IsTrue(long.TryParse(text, NumberStyles.Integer | NumberStyles.AllowThousands,
+                    CultureInfo.CurrentCulture, out var value), $"Invalid {type} balance: {text}");
+                Assert.GreaterOrEqual(value, 0L);
+                totals.Add(type, value);
+            }
+
+            Assert.AreEqual(totals.Count, _view.GetComponentsInChildren<RewardItemView>().Length);
+            return totals;
         }
 
         private TMP_Text Balance(string currency)
@@ -233,9 +286,9 @@ namespace TreasureHunt.PlayMode.Tests
             return Find<TMP_Text>("Balance", item.transform);
         }
 
-        private static IEnumerator WaitFor(System.Func<bool> condition, string description)
+        private static IEnumerator WaitFor(System.Func<bool> condition, string description,
+            double timeoutSeconds = 10)
         {
-            const double timeoutSeconds = 10;
             var deadline = Time.realtimeSinceStartupAsDouble + timeoutSeconds;
             while (!condition())
             {

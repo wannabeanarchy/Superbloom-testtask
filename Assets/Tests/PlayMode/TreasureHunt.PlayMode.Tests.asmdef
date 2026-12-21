@@ -3,6 +3,7 @@
     "rootNamespace": "TreasureHunt.PlayMode.Tests",
     "references": [
         "TreasureHunt",
+        "VContainer",
         "UnityEngine.UI",
         "Unity.TextMeshPro"
     ],
