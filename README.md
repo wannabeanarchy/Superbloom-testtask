@@ -1,2 +1,3 @@
 # Superbloom-testtask
-Treasure Hunt mini-game in Unity,
+Treasure Hunt mini-game in Unity
+
